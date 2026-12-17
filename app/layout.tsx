@@ -6,6 +6,7 @@ import SiteFooter from "@/components/SiteFooter";
 import { DESCRICAO_SITE } from "@/lib/dados";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import PageTransition from "@/components/PageTransition";
 
 export const metadata: Metadata = {
   title: "DEM DIGITAL — Criamos software para empresas angolanas",
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Smooth />
         <Interacoes />
         <Nav />
+        <PageTransition />
         {children}
         <SiteFooter />
       </body>

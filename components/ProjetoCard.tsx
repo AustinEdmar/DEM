@@ -7,7 +7,7 @@ import type { Produto } from "@/lib/dados";
 export default function ProjetoCard({ p }: { p: Produto }) {
   const router = useRouter();
   return (
-    <article className="proj" data-cur="Ver" onClick={() => router.push(`/produto/${p.id}`)}>
+    <article className="proj" data-cur="Ver" onClick={() => { const h = `/produto/${p.id}`; if (window.__ir) window.__ir(h); else router.push(h); }}>
       <div className="ptop">
         <div className="pn"><i>{p.nome[0]}</i><div>{p.nome}<span>DEM DIGITAL</span></div></div>
         <Link className="btn sm" href={`/produto/${p.id}`} onClick={(e) => e.stopPropagation()}><span className="bt"><span>Ver detalhes</span><span>Ver detalhes</span></span><i className="ar">→</i></Link>

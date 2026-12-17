@@ -64,12 +64,27 @@ export default function Nav() {
 
   return (
     <nav id="nav" ref={ref} className={home ? "" : "dark"}>
-      <Link className="logo" href="/" data-cur="Topo"><i />DEM DIGITAL</Link>
+      <Link
+        className="logo"
+        href="/"
+        data-cur="Topo"
+        onClick={(e) => {
+          // já estamos na home: sobe suavemente em vez de recarregar a rota
+          if (location.pathname === "/") {
+            e.preventDefault();
+            if (window.__lenis) window.__lenis.scrollTo(0, { duration: 1.2 });
+            else window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }}
+      >
+        <i />DEM DIGITAL
+      </Link>
       <div className="links">
         <Link href="/sobre">Sobre nós</Link>
         <Link href="/#trabalho">Produtos</Link>
-        <Link href="/#processo">Como funciona</Link>
         <Link href="/#servicos">Serviços</Link>
+        <Link href="/#processo">Como funciona</Link>
+
         <Link href="/#planos">Planos</Link>
         <Link href="/#faq">FAQ</Link>
       </div>

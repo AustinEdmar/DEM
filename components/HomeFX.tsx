@@ -9,7 +9,8 @@ let visto = false;
 
 // Preloader + todas as animações da página inicial
 export default function HomeFX() {
-  const [skip] = useState(() => visto);
+
+  const [skip] = useState(() => visto || (typeof document !== "undefined" && document.documentElement.dataset.pt === "1"));
   useIso(() => {
     const $ = (s: string) => document.querySelector<HTMLElement>(s);
     const $$ = (s: string) => gsap.utils.toArray<HTMLElement>(s);
@@ -19,12 +20,14 @@ export default function HomeFX() {
     let tid: ReturnType<typeof setTimeout> | undefined;
     let mm: gsap.MatchMedia | undefined;
     let offMove: (() => void) | undefined;
+    let offPt: (() => void) | undefined;
 
     const ctx = gsap.context(() => {
       /* ---------- entrada do hero ---------- */
       function intro() {
         visto = true;
-        if (lenis) lenis.start();
+
+        if (lenis && document.documentElement.dataset.pt !== "1") lenis.start();
         if (reduce) return;
         const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
         tl.from("nav", { yPercent: -120, opacity: 0, duration: 1 })
@@ -39,7 +42,17 @@ export default function HomeFX() {
       /* ---------- preloader ---------- */
       if (skip || reduce || !pre) {
         if (pre) pre.style.display = "none";
-        intro();
+        if (document.documentElement.dataset.pt === "1") {
+          // veio de uma transição: espera que o painel comece a sair
+          let t2: ReturnType<typeof setTimeout> | undefined;
+          const off = () => { window.removeEventListener("pt:revelar", go); clearTimeout(t2); };
+          const go = () => { off(); intro(); };
+          t2 = setTimeout(go, 3000);
+          window.addEventListener("pt:revelar", go);
+          offPt = off;
+        } else {
+          intro();
+        }
       } else {
         if (lenis) lenis.stop();
         const o = { v: 0 };
@@ -162,7 +175,8 @@ export default function HomeFX() {
       if (offMove) offMove();
       if (mm) mm.revert();
       ctx.revert();
-      if (lenis) lenis.start();
+      if (offPt) offPt();
+      if (lenis && document.documentElement.dataset.pt !== "1") lenis.start();
     };
   }, [skip]);
 

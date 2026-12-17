@@ -24,6 +24,7 @@ export default function Globe() {
     const S = 900, R = 430, D = Math.PI / 180, la = -10 * D;
     c.width = c.height = S;
     let on = true, l0 = 18, raf = 0;
+    let desenhou = false;
     const reduce = window.matchMedia("(prefers-reduced-motion:reduce)").matches;
     const io = new IntersectionObserver((e) => { on = e[0].isIntersecting; });
     io.observe(c);
@@ -44,7 +45,7 @@ export default function Globe() {
     };
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
-      if (!on) return;
+      if (!on || (desenhou && document.documentElement.dataset.pt === "1")) return;
       l0 = 18 + (reduce ? 0 : Math.sin(t / 4000) * 22);
       x.clearRect(0, 0, S, S);
       const g = x.createRadialGradient(320, 270, 40, 450, 450, R);
@@ -68,6 +69,7 @@ export default function Globe() {
       x.font = "700 34px sans-serif"; x.fillStyle = "#05154a"; x.beginPath();
       if (x.roundRect) x.roundRect(px - 175, py - 25, 150, 50, 25); else x.rect(px - 175, py - 25, 150, 50);
       x.fill(); x.fillStyle = "#fff"; x.fillText("Luanda", px - 161, py + 12);
+      desenhou = true;
     };
     raf = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(raf); io.disconnect(); };

@@ -7,6 +7,7 @@ import HomeFX from "@/components/HomeFX";
 import ProjetoCard from "@/components/ProjetoCard";
 import Btn from "@/components/Btn";
 import { Phone } from "@/components/Mock";
+import ScrollPath from "@/components/ScrollPath";
 import {
   AGT_CERTIFICADO, AGT_CURTO, CONTACTO, SOBRE, DEPOIMENTOS, DORES, EMPRESA, FAQ, NUMEROS, P, PARCEIROS, PASSOS, PLANOS, getProduto,
 } from "@/lib/dados";
@@ -36,6 +37,7 @@ const depoimentos = DEPOIMENTOS.length ? DEPOIMENTOS : exDep ? EX_DEP : [];
 export default function Home() {
   return (
     <>
+      <ScrollPath />
       <HomeFX />
 
       {/* HERO */}

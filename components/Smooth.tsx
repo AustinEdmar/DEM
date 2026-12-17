@@ -48,7 +48,10 @@ export default function Smooth() {
 
   // nova rota: volta ao topo, ou vai para o #hash
   useEffect(() => {
+    // durante uma transição de página é o PageTransition que trata do scroll e do refresh
+    if (document.documentElement.dataset.pt === "1") { ultimo.current = pathname; return; }
     const mudou = ultimo.current !== null && ultimo.current !== pathname;
+
     ultimo.current = pathname;
     if (!mudou && !location.hash) return;
     const t = setTimeout(() => {
