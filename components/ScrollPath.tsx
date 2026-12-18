@@ -115,15 +115,19 @@ export default function ScrollPath() {
             render(true);
         };
 
-        const agendar = () => { cancelAnimationFrame(agendado); agendado = requestAnimationFrame(build); };
+        const agendar = () => {
+            if (document.documentElement.dataset.pt === "1") return; // durante a transição, constrói-se no fim
+            cancelAnimationFrame(agendado);
+            agendado = requestAnimationFrame(build);
+        };
 
         const ir = gsap.quickTo(cabeca, "y", { duration: 0.5, ease: "power3" });
         const st = ScrollTrigger.create({ trigger: host, start: "top bottom", end: "bottom top", onUpdate: () => ir(alvoY()) });
         const tick = () => render();
         gsap.ticker.add(tick);
 
-        ScrollTrigger.addEventListener("refresh", build);
-        window.addEventListener("load", agendar);
+        ScrollTrigger.addEventListener("refresh", agendar);
+        window.addEventListener("pt:fim", agendar);
         const ro = new ResizeObserver(agendar);
         ro.observe(host);
         agendar();
@@ -133,8 +137,8 @@ export default function ScrollPath() {
             cancelAnimationFrame(agendado);
             clearTimeout(tarde);
             ro.disconnect();
-            ScrollTrigger.removeEventListener("refresh", build);
-            window.removeEventListener("load", agendar);
+            ScrollTrigger.removeEventListener("refresh", agendar);
+            window.removeEventListener("pt:fim", agendar);
             st.kill();
             gsap.ticker.remove(tick);
             s.querySelectorAll(".snake-n").forEach((n) => n.remove());

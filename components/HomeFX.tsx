@@ -165,7 +165,7 @@ export default function HomeFX() {
       });
     });
 
-    const refresh = () => ScrollTrigger.refresh();
+    const refresh = () => { if (document.documentElement.dataset.pt !== "1") ScrollTrigger.refresh(); };
     window.addEventListener("load", refresh);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(refresh);
 

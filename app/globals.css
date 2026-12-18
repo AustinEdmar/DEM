@@ -3583,15 +3583,21 @@ div.logo-card:hover {
     inset: 0;
     z-index: 600;
     pointer-events: none;
-    visibility: hidden
+    visibility: hidden;
+    overflow: hidden
 }
 
-.pt svg {
+/* 14vh tem de coincidir com CURVA no PageTransition.tsx */
+.pt-panel {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block
+    left: 0;
+    right: 0;
+    top: 0;
+    height: calc(100% + 28vh);
+    transform: translateY(100vh);
+    will-change: transform;
+    border-radius: 50% / 14vh;
+    background: linear-gradient(160deg, #04125c, #1446e0 55%, #7fa8ff)
 }
 
 .pt-body {

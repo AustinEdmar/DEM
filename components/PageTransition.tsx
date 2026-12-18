@@ -7,15 +7,11 @@ import { getProduto } from "@/lib/dados";
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Formas do painel (mesmo número de pontos em cada par, para o GSAP as interpolar)
-const D = {
-    entra0: "M 0 100 V 100 Q 50 100 100 100 V 100 H 0 Z",
-    entra1: "M 0 100 V 50 Q 50 0 100 50 V 100 H 0 Z",
-    entra2: "M 0 100 V 0 Q 50 0 100 0 V 100 H 0 Z",
-    sai0: "M 0 0 V 100 Q 50 100 100 100 V 0 H 0 Z",
-    sai1: "M 0 0 V 50 Q 50 100 100 50 V 0 H 0 Z",
-    sai2: "M 0 0 V 0 Q 50 0 100 0 V 0 H 0 Z",
-};
+const CURVA = 14; // vh de curvatura (tem de coincidir com o CSS)
+const SAIDA = 100 + CURVA * 2;
+const EASE = "cubic-bezier(.76,0,.24,1)";
+const ENTRA = "cubic-bezier(.16,1,.3,1)";
+const SAI = "cubic-bezier(.7,0,.84,0)";
 
 const HASH: Record<string, string> = {
     trabalho: "Produtos", sobre: "Sobre nós", processo: "Como funciona", planos: "Planos", faq: "FAQ",
@@ -34,12 +30,34 @@ function nomeDe(u: URL): string {
     return "DEM DIGITAL";
 }
 
+const frames = (n: number) =>
+    new Promise<void>((res) => {
+        const f = () => (n-- <= 0 ? res() : requestAnimationFrame(f));
+        requestAnimationFrame(f);
+    });
+
+// espera que o browser tenha 3 fotogramas seguidos a >25fps (ou até ao limite)
+const repouso = (max = 900) =>
+    new Promise<void>((res) => {
+        const t0 = performance.now();
+        let ultimo = t0, calmos = 0;
+        const f = (now: number) => {
+            calmos = now - ultimo < 40 ? calmos + 1 : 0;
+            ultimo = now;
+            if (calmos >= 3 || now - t0 > max) return res();
+            requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+    });
+
 export default function PageTransition() {
     const root = useRef<HTMLDivElement>(null);
-    const path = useRef<SVGPathElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
+    const topo = useRef<HTMLDivElement>(null);
     const titulo = useRef<HTMLDivElement>(null);
     const ocupado = useRef(false);
     const espera = useRef<(() => void) | null>(null);
+    const entrou = useRef<Promise<void>>(Promise.resolve());
     const router = useRouter();
     const pathname = usePathname();
 
@@ -50,16 +68,15 @@ export default function PageTransition() {
     }, [pathname]);
 
     useEffect(() => {
-        const el = root.current, p = path.current, t = titulo.current;
-        const topo = el?.querySelector<HTMLElement>(".pt-top");
-        if (!el || !p || !t || !topo) return;
+        const el = root.current, pn = panel.current, tp = topo.current, t = titulo.current;
+        if (!el || !pn || !tp || !t) return;
 
         const reduzido = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
-        const fazer = (montar: (x: gsap.core.Timeline) => void) =>
-            new Promise<void>((resolve) => {
-                const x = gsap.timeline({ onComplete: resolve });
-                montar(x);
-            });
+        const debug = () => { try { return localStorage.getItem("ptdebug") === "1"; } catch { return false; } };
+
+        const limpar = () => {
+            [el, ...el.querySelectorAll("*")].forEach((n) => n.getAnimations().forEach((a) => a.cancel()));
+        };
 
         const pintar = (txt: string) => {
             t.textContent = "";
@@ -78,29 +95,42 @@ export default function PageTransition() {
         };
 
         const cobrir = (nome: string) => {
+            limpar();
             pintar(nome);
-            const chars = t.querySelectorAll<HTMLElement>(".pt-c");
-            return fazer((x) => {
-                x.set(el, { visibility: "visible", pointerEvents: "auto" })
-                    .set(p, { attr: { d: D.entra0 } })
-                    .to(p, { attr: { d: D.entra1 }, duration: 0.5, ease: "power2.in" })
-                    .to(p, { attr: { d: D.entra2 }, duration: 0.5, ease: "power2.out" })
-                    .fromTo(topo, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, 0.45)
-                    .fromTo(chars, { yPercent: 115 }, { yPercent: 0, duration: 0.7, stagger: 0.025, ease: "power4.out" }, 0.4);
-            });
+            el.style.visibility = "visible";
+            el.style.pointerEvents = "auto";
+            const chars = [...t.querySelectorAll<HTMLElement>(".pt-c")];
+            const p = pn.animate(
+                [{ transform: "translateY(100vh)" }, { transform: `translateY(-${CURVA}vh)` }],
+                { duration: 800, easing: EASE, fill: "forwards" },
+            );
+            tp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 400, fill: "both" });
+            const cs = chars.map((c, i) =>
+                c.animate([{ transform: "translateY(115%)" }, { transform: "translateY(0)" }], { duration: 700, delay: 350 + i * 22, easing: ENTRA, fill: "both" }));
+            entrou.current = Promise.all(cs.map((a) => a.finished.catch(() => undefined))).then(() => undefined);
+            return p.finished.then(() => undefined, () => undefined);
         };
 
         const revelar = () => {
-            const chars = t.querySelectorAll<HTMLElement>(".pt-c");
-            return fazer((x) => {
-                x.set(p, { attr: { d: D.sai0 } })
-                    .add(() => { window.dispatchEvent(new Event("pt:revelar")); }, 0.35) // a página começa a animar quando o painel já está a sair
-                    .to(chars, { yPercent: -115, duration: 0.5, stagger: 0.015, ease: "power3.in" }, 0)
-                    .to(topo, { autoAlpha: 0, duration: 0.3 }, 0.1)
-                    .to(p, { attr: { d: D.sai1 }, duration: 0.55, ease: "power2.in" }, 0.3)
-                    .to(p, { attr: { d: D.sai2 }, duration: 0.75, ease: "power3.out" })
-                    .set(el, { visibility: "hidden", pointerEvents: "none" });
-            });
+            const chars = [...t.querySelectorAll<HTMLElement>(".pt-c")];
+            const p = pn.animate(
+                [{ transform: `translateY(-${CURVA}vh)` }, { transform: `translateY(-${SAIDA}vh)` }],
+                { duration: 950, delay: 220, easing: EASE, fill: "forwards" },
+            );
+            tp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "forwards" });
+            chars.forEach((c, i) =>
+                c.animate([{ transform: "translateY(0)" }, { transform: "translateY(-115%)" }], { duration: 450, delay: i * 14, easing: SAI, fill: "forwards" }));
+
+            // conteúdo das páginas internas entra enquanto o painel sai
+            [...document.querySelectorAll<HTMLElement>(".pg2 > .wrap > *")].forEach((n, i) =>
+                n.animate(
+                    [{ opacity: 0, transform: "translateY(60px)" }, { opacity: 1, transform: "none" }],
+                    { duration: 900, delay: 450 + i * 80, easing: ENTRA, fill: "backwards" },
+                ));
+            // a animação de entrada da home só arranca quando o painel já está a sair
+            window.setTimeout(() => window.dispatchEvent(new Event("pt:revelar")), 300);
+
+            return p.finished.then(() => undefined, () => undefined);
         };
 
         const ir = async (u: URL) => {
@@ -109,43 +139,47 @@ export default function PageTransition() {
             raiz.dataset.pt = "1"; // avisa o resto do site de que há uma transição em curso
             const l = window.__lenis;
             l?.stop();
+            const m0 = performance.now();
+            const marca = (n: string) => { if (debug()) console.info(`[pt] ${n}: ${Math.round(performance.now() - m0)}ms`); };
+            const href = u.pathname + u.search + u.hash;
             try {
+                router.prefetch(u.pathname + u.search);
                 await cobrir(nomeDe(u));
+                marca("coberto");
 
                 const chegou = new Promise<void>((res) => {
                     espera.current = res;
                     window.setTimeout(res, 4000); // rede de segurança
                 });
-                router.push(u.pathname + u.search + u.hash);
+                router.push(href);
                 await chegou;
-                await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+                marca("página montada");
+                await frames(2);
 
-                // ainda tapado: topo (ou #hash), pins recalculados e uma pausa para a página assentar
+                // ainda tapado: um só recálculo, topo (ou #hash)
                 ScrollTrigger.refresh();
+                marca("triggers recalculados");
                 const alvo = u.hash.length > 1 ? document.getElementById(u.hash.slice(1)) : null;
                 l?.start();
                 if (l) l.scrollTo(alvo ?? 0, { immediate: true });
                 else window.scrollTo(0, 0);
                 l?.stop();
-                await new Promise<void>((r) => window.setTimeout(r, 150));
 
-                const itens = gsap.utils.toArray<HTMLElement>(".pg2 > .wrap > *");
-                if (itens.length) {
-                    gsap.set(itens, { opacity: 0, y: 60 });
-                    gsap.to(itens, { opacity: 1, y: 0, duration: 1, stagger: 0.09, ease: "power3.out", delay: 0.45, clearProps: "opacity,transform" });
-                }
-
-                gsap.ticker.lagSmoothing(500, 33); // se o browser travar, a animação abranda em vez de saltar
+                await entrou.current;
+                await repouso(900);
+                marca("página assentou");
                 await revelar();
+                marca("revelado");
             } finally {
-                gsap.ticker.lagSmoothing(0); // valor que o Smooth usa
+                limpar();
+                el.style.visibility = "hidden";
+                el.style.pointerEvents = "none";
                 delete raiz.dataset.pt;
+                window.dispatchEvent(new Event("pt:fim"));
                 l?.start();
                 ocupado.current = false;
             }
         };
-
-        gsap.set(p, { attr: { d: D.sai2 } });
 
         const click = (e: MouseEvent) => {
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -177,18 +211,9 @@ export default function PageTransition() {
 
     return (
         <div className="pt" ref={root} aria-hidden="true">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                <defs>
-                    <linearGradient id="ptg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">
-                        <stop offset="0" stopColor="#04125c" />
-                        <stop offset=".55" stopColor="#1446e0" />
-                        <stop offset="1" stopColor="#7fa8ff" />
-                    </linearGradient>
-                </defs>
-                <path ref={path} d={D.sai2} fill="url(#ptg)" />
-            </svg>
+            <div className="pt-panel" ref={panel} />
             <div className="pt-body">
-                <div className="pt-top">
+                <div className="pt-top" ref={topo}>
                     <span className="pt-logo"><i />DEM DIGITAL</span>
                     <span>Luanda, Angola</span>
                 </div>
